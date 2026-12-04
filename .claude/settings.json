@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --test)",
+      "Bash(lsof -i :*)",
+      "Bash(nohup python3 -m http.server *)",
+      "Bash(curl http://localhost:*)"
+    ]
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>La Fabrique — connexion</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='8' y='12' width='48' height='40' rx='12' fill='%23b45309'/><circle cx='24' cy='32' r='5' fill='white'/><circle cx='40' cy='32' r='5' fill='white'/></svg>">
+  <link rel="stylesheet" href="css/fabrique.css">
+  <style>
+    body { align-items: center; justify-content: center; padding: 16px; }
+    .carte-connexion {
+      width: min(420px, 100%); background: var(--papier); border: 1.5px solid var(--trait);
+      border-radius: 18px; box-shadow: var(--ombre); padding: 26px 28px;
+    }
+    .carte-connexion .marque { margin-bottom: 14px; }
+    .carte-connexion label { display: block; font-weight: 700; margin: 14px 0 4px; }
+    .carte-connexion input {
+      width: 100%; font: inherit; padding: .6em .75em; border-radius: 10px; border: 1.5px solid var(--trait); background: #fff;
+    }
+    .carte-connexion button { width: 100%; margin-top: 14px; }
+    .carte-connexion .info { color: var(--encre-douce); font-size: .9rem; margin: 0; }
+  </style>
+</head>
+<body>
+  <main class="carte-connexion">
+    <div class="marque">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="26" width="52" height="30" rx="4" fill="#1f2430"/><path d="M6 26l14-10v10l14-10v10l14-10v10" fill="#1f2430"/><rect x="44" y="6" width="8" height="18" fill="#1f2430"/><rect x="14" y="36" width="8" height="8" fill="#f59e0b"/><rect x="28" y="36" width="8" height="8" fill="#f59e0b"/><rect x="42" y="36" width="8" height="8" fill="#f59e0b"/></svg>
+      <div>
+        <h1>La Fabrique</h1>
+        <p>une équipe d'agents IA construit un site sous vos yeux</p>
+      </div>
+    </div>
+    <p class="info">Accès réservé aux enseignants du BUT MMI. Saisissez le mot de passe pour entrer.</p>
+    <form id="form-connexion">
+      <label for="mot-de-passe">Mot de passe</label>
+      <input type="password" id="mot-de-passe" autocomplete="current-password" required autofocus>
+      <p id="erreur" class="erreur" role="alert"></p>
+      <button type="submit" class="bouton-principal">Entrer</button>
+    </form>
+  </main>
+  <script>
+    // Après connexion, on revient à la page demandée (uniquement une adresse de ce site).
+    const retour = new URLSearchParams(location.search).get('retour') || '/';
+    const destination = /^\/(?!\/)/.test(retour) ? retour : '/';
+
+    document.getElementById('form-connexion').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const bouton = e.target.querySelector('button');
+      const erreur = document.getElementById('erreur');
+      bouton.disabled = true;
+      erreur.textContent = '';
+      try {
+        const reponse = await fetch('api/connexion.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: document.getElementById('mot-de-passe').value }),
+        });
+        const donnees = await reponse.json().catch(() => ({}));
+        if (!reponse.ok) throw new Error(donnees.erreur || 'Connexion impossible.');
+        location.replace(destination);
+      } catch (err) {
+        erreur.textContent = err.message;
+        bouton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# ── Secrets : ils restent sur le serveur, jamais dans le dépôt ──
+config.php
+*.key
+.env
+.env.*
+
+# ── Données produites pendant les démos de la Fabrique ──
+fabrique/donnees/
+fabrique/public/versiontest/
+fabrique/public/sites/
+
+# ── Résultats d'une démo Claude Code (recréés à chaque démo) ──
+/app/
+/livrables/
+/tests/
+
+# ── Divers ──
+.DS_Store
+.claude/settings.local.json
