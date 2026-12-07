@@ -7,7 +7,7 @@ aucun appel à l'IA, aucune publication sur le serveur pendant la lecture.
 |---|---|---|
 | v1 (création) | 5/7 : CA5 et CA6 échouent | KO : 2 problèmes bloquants (`<div>` cliquable, double démarrage) |
 | v2 (correction n°1) | 7/7 | KO : le `<div role="button">` n'est toujours pas un vrai bouton |
-| v3 (correction n°2) | 7/7 | OK (une remarque mineure) |
+| v3 (correction n°2) | 7/7 | OK, aucune remarque |
 
 ## Les fichiers
 

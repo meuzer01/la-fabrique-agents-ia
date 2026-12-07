@@ -1157,7 +1157,8 @@ async function initialiser() {
     $('#besoin').value = idee.dataset.idee;
     $('#besoin').focus();
   });
-  $('#idees-accueil').innerHTML = boutonsIdees();
+  const ideesAccueil = $('#idees-accueil'); // absente de la version étudiant
+  if (ideesAccueil) ideesAccueil.innerHTML = boutonsIdees();
 
   $('#arbre').addEventListener('click', (e) => {
     const bouton = e.target.closest('.fichier');
