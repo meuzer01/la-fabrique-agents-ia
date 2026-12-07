@@ -143,15 +143,21 @@ export async function orchestrer(besoin, ui, projet = nommerProjet(besoin)) {
     if (mode === 'correction') Object.assign(contexte, { code: ancien, rapport, revue });
     ui.travail('developpeur', 'travail', mode === 'creation' ? "J'écris le code…" : 'Je corrige les problèmes signalés…');
     const vue = ui.vueCode(cible, mode, ancien);
+    // En rejeu, une correction n'est pas « retapée » en entier : on voit le développeur
+    // modifier seulement les lignes concernées, comme dans un vrai éditeur.
+    const ligneParLigne = mode === 'correction' && ia.enRejeu();
 
     for (let essai = 1; essai <= 2; essai++) {
       const texte = await ia.faireTravailler({
-        agent: 'developpeur', mode, numero, contexte, surMorceau: vue.maj,
+        agent: 'developpeur', mode, numero, contexte,
+        surMorceau: ligneParLigne ? undefined : vue.maj,
+        sansFrappe: ligneParLigne,
         // Le code est complet dès que les NOTES commencent : on coupe si elles s'éternisent.
         assez: (t) => { const i = t.search(/^\s*===\s*NOTES\s*===/m); return i >= 0 && t.length - i > 1500; },
       });
       const resultat = lireReponseDuDeveloppeur(texte);
       if (resultat.fichiers['index.html']) {
+        if (ligneParLigne) await vue.modifier(resultat.fichiers);
         vue.fin(resultat);
         for (const [nom, contenu] of Object.entries(resultat.fichiers)) ui.ecrire(`app/${nom}`, contenu, 'developpeur');
         ui.travail('developpeur', 'fini', mode === 'creation' ? 'Version 1 terminée' : `Correction n°${numero} terminée`);

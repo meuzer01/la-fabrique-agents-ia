@@ -1,0 +1,2 @@
+CORRECTIONS
+- Réinitialiser est maintenant un vrai `<button>` : Tab, Entrée et Espace fonctionnent (source : remarque n°1 de la revue)

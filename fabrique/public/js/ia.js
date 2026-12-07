@@ -46,8 +46,10 @@ const ESSAIS = 4;
 const SILENCE_MAX = 15_000;     // ms sans aucun morceau → bloqué
 const DEBIT_MIN = 40;           // caractères par seconde ; normalement environ 300
 
-export async function faireTravailler({ agent, mode = 'creation', numero = 1, contexte, surMorceau, assez }) {
-  if (rejeu) return rejouerAppel(agent, mode, surMorceau);
+// `sansFrappe` (rejeu seulement) : la réponse enregistrée est rendue d'un coup, sans être « retapée » ;
+// l'interface l'anime elle-même (par exemple, les corrections du développeur ligne par ligne).
+export async function faireTravailler({ agent, mode = 'creation', numero = 1, contexte, surMorceau, assez, sansFrappe = false }) {
+  if (rejeu) return rejouerAppel(agent, surMorceau, sansFrappe);
 
   for (let essai = 1; ; essai++) {
     try {
@@ -74,7 +76,7 @@ async function appelerUneFois({ agent, mode, numero, contexte, surMorceau, assez
   let debutTexte = null;
   relancerChien();
   try {
-    const reponse = await fetch('api/agent.php', {
+    const reponse = await fetch('/api/agent.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ agent, mode, numero, contexte }),
@@ -135,10 +137,14 @@ async function appelerUneFois({ agent, mode, numero, contexte, surMorceau, assez
   }
 }
 
-async function rejouerAppel(agent, mode, surMorceau) {
+async function rejouerAppel(agent, surMorceau, sansFrappe) {
   const index = rejeu.appels.findIndex((a) => a.agent === agent);
   if (index === -1) throw new Error(`Cette démo enregistrée ne contient pas de réponse de ${agent}.`);
   const [appel] = rejeu.appels.splice(index, 1);
+  if (sansFrappe) {
+    await pause(600 * ralenti());
+    return appel.texte;
+  }
   // On « retape » la réponse enregistrée, ralentie selon le réglage, puis on laisse le temps de la lire.
   const pas = 14;
   for (let i = pas; i < appel.texte.length; i += pas) {
@@ -157,7 +163,7 @@ export async function publier({ projet, cible, version, fichiers }) {
     if (!trouvee) throw new Error('Publication introuvable dans la démo enregistrée.');
     return trouvee.url;
   }
-  const reponse = await fetch('api/publier.php', {
+  const reponse = await fetch('/api/publier.php', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ projet, cible, version, fichiers }),
@@ -170,7 +176,7 @@ export async function publier({ projet, cible, version, fichiers }) {
 
 export async function enregistrerDemo(infos) {
   if (rejeu) return;
-  await fetch('api/demos.php', {
+  await fetch('/api/demos.php', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...infos, ...enregistrement }),
@@ -178,24 +184,31 @@ export async function enregistrerDemo(infos) {
 }
 
 export async function listerDemos() {
-  const reponse = await fetch('api/demos.php').catch(() => null);
+  const reponse = await fetch('/api/demos.php').catch(() => null);
   if (!reponse?.ok) return [];
   return (await reponse.json()).demos || [];
 }
 
 export async function chargerDemo(id) {
-  const reponse = await fetch(`api/demos.php?id=${encodeURIComponent(id)}`);
+  const reponse = await fetch(`/api/demos.php?id=${encodeURIComponent(id)}`);
   if (!reponse.ok) throw new Error('Démo introuvable.');
   return reponse.json();
 }
 
+// Version étudiant : le scénario est un simple fichier, lisible sans mot de passe.
+export async function chargerScenario() {
+  const reponse = await fetch('/etudiant/scenario/demo.json', { cache: 'no-cache' });
+  if (!reponse.ok) throw new Error('Scénario introuvable.');
+  return reponse.json();
+}
+
 export async function etatConnexion() {
-  const reponse = await fetch('api/connexion.php').catch(() => null);
+  const reponse = await fetch('/api/connexion.php').catch(() => null);
   return reponse?.ok ? reponse.json() : { connecte: false };
 }
 
 export async function seConnecter(code) {
-  const reponse = await fetch('api/connexion.php', {
+  const reponse = await fetch('/api/connexion.php', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code }),

@@ -6,8 +6,12 @@
   <title>La Fabrique</title>
   <meta name="description" content="Une équipe d'agents IA construit un site web sous vos yeux : démonstration pédagogique de l'orchestration d'agents.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='8' y='12' width='48' height='40' rx='12' fill='%23b45309'/><circle cx='24' cy='32' r='5' fill='white'/><circle cx='40' cy='32' r='5' fill='white'/></svg>">
-  <link rel="stylesheet" href="css/fabrique.css">
-  <script type="module" src="js/main.js"></script>
+  <script>
+    // Version étudiant (/etudiant/) : la classe est posée avant l'affichage, pour masquer d'emblée ce qui ne la concerne pas.
+    if (location.pathname.startsWith('/etudiant')) document.documentElement.classList.add('etudiant');
+  </script>
+  <link rel="stylesheet" href="/css/fabrique.css">
+  <script type="module" src="/js/main.js"></script>
 </head>
 <body>
   <header class="entete">
@@ -41,7 +45,7 @@
         <option value="4">Rejeu : très lent ×4</option>
       </select>
       <button id="bouton-aide" class="bouton-secondaire" type="button">? Comment ça marche</button>
-      <a class="bouton-secondaire deconnexion" href="api/connexion.php?deconnexion=1" title="Se déconnecter">⎋</a>
+      <a class="bouton-secondaire deconnexion" href="/api/connexion.php?deconnexion=1" title="Se déconnecter">⎋</a>
     </div>
   </header>
 

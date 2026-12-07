@@ -44,6 +44,34 @@ Après 4 corrections sans succès, une boîte d'alerte demande quoi faire : rela
 déployer quand même ou arrêter le projet. En rejeu, « relancer » n'est possible que si la démo
 enregistrée contient une correction de plus.
 
+## La version étudiant : https://factory.fmeuzeret.mmi-troyes.fr/etudiant/
+
+Une page **sans mot de passe**, que les étudiants peuvent relire autant de fois qu'ils veulent :
+
+- un clic sur **▶ Lecture de la démo** (une flèche clignote dessus tant qu'on n'a jamais cliqué) ;
+- la démo **tape elle-même** la demande du minuteur Pomodoro : la zone de saisie est verrouillée ;
+- le scénario est rejoué en **lent ×2** (réglable), la case **Pas à pas** reste disponible,
+  le menu « Rejouer une démo » n'apparaît pas ;
+- le déroulé est toujours le même : v1 (2 tests en échec, 2 problèmes de revue) → correction n°1
+  → v2 (tests OK, 1 problème de revue restant) → correction n°2 → v3 tout au vert → site final ;
+- pendant les corrections, on voit le développeur **modifier seulement les lignes concernées** (en rouge
+  les lignes retirées, en vert les lignes tapées), au lieu de tout retaper ;
+- le bilan affiche les questions de discussion **sans** les réponses.
+
+**Aucun appel à l'IA, aucune publication** pendant la lecture : le scénario est écrit à la main dans
+`scenario-etudiant/` (réponses des agents et code des versions v1, v2, v3). Les fichiers servis sont dans
+`public/etudiant/scenario/` ; après une modification du scénario, reconstruisez-les :
+
+```bash
+node outils/construire-scenario.mjs
+```
+
+Les tests du Test Engineer sont tout de même **réellement exécutés** dans le navigateur, sur ces versions fixes.
+Apache laisse passer sans mot de passe `/etudiant/` et les fichiers dont la page a besoin (`js/`, `css/`,
+`projet/`, `harness/`, dont le code est public sur GitHub) ; tout le reste demande toujours le mot de passe.
+
+Dans la version enseignant aussi, le **rejeu** d'une démo montre les corrections ligne par ligne.
+
 ## Comment les tests sont-ils exécutés pour de vrai ?
 
 1. Chaque version du développeur est publiée dans `versiontest/<projet>/v1/`, `v2/`…, avec un script
@@ -63,8 +91,11 @@ La version finale, sans horloge simulée, est publiée par le devops dans `sites
 fabrique/
 ├── config.exemple.php        modèle de configuration (le vrai config.php reste sur le serveur)
 ├── lib/commun.php            fonctions PHP partagées (accès, limite d'appels…)
+├── scenario-etudiant/        le scénario écrit à la main de la version étudiant
+├── outils/construire-scenario.mjs   le transforme en fichiers servis (public/etudiant/scenario/)
 └── public/                   dossier servi par Apache
-    ├── index.html            la page
+    ├── index.html            la page (aussi servie à /etudiant/, par un lien symbolique)
+    ├── etudiant/             la version étudiant, sans mot de passe
     ├── css/fabrique.css
     ├── js/
     │   ├── orchestrateur.js  ← l'orchestrateur : suit CLAUDE.md étape par étape

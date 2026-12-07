@@ -1,0 +1,4 @@
+BUGS SECRETS
+1. script.js — CA5 : la page affichera « 24:55 » au lieu de « 25:00 » — détectable par : Test Engineer
+2. script.js — CA6 : la page affichera « 00:00 » au lieu de « 05:00 » — détectable par : Test Engineer
+3. index.html — un <div> cliquable à la place d’un <button> pour « Réinitialiser » — détectable par : Code Reviewer

@@ -1,0 +1,5 @@
+CORRECTIONS
+- Réinitialiser arrête maintenant le décompte (source : CA5 du rapport de tests)
+- Le passage en pause se fait à 00:00, et non une seconde plus tard (source : CA6 du rapport de tests)
+- Un deuxième clic sur Démarrer ne lance plus de second décompte (source : remarque n°2 de la revue)
+- Le bouton Réinitialiser est accessible au clavier grâce à role="button" et tabindex="0" (source : remarque n°1 de la revue)

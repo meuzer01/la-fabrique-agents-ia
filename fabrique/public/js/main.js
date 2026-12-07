@@ -11,6 +11,9 @@ const $ = (selecteur, parent = document) => parent.querySelector(selecteur);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms * ia.ralenti()));
 const ORDRE = ['securite', 'product-manager', 'architecte', 'developpeur', 'testeur', 'code-reviewer', 'devops'];
 const FICHIERS_FIXES = ['CLAUDE.md', ...ORDRE.map((id) => `.claude/agents/${id}.md`)];
+// Version étudiant (/etudiant/) : sans mot de passe, elle rejoue toujours le même scénario enregistré,
+// sans IA ni publication. La classe est posée dans index.html, avant l'affichage de la page.
+const ETUDIANT = document.documentElement.classList.contains('etudiant');
 
 const etat = {
   enCours: false,
@@ -145,6 +148,37 @@ function creerFenetre(agent, titre, voit = [], sansMarge = false) {
   return $('.fenetre-corps', el);
 }
 
+// Différences ligne à ligne entre deux versions d'un fichier (plus longue sous-suite commune) :
+// une liste d'opérations « = » (ligne gardée), « - » (retirée) et « + » (ajoutée), dans l'ordre.
+function differences(avant, apres) {
+  const n = avant.length;
+  const m = apres.length;
+  const lcs = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] = avant[i] === apres[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  const operations = [];
+  let i = 0;
+  let j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && avant[i] === apres[j]) { operations.push({ type: '=', texte: avant[i] }); i++; j++; }
+    else if (j < m && (i === n || lcs[i][j + 1] >= lcs[i + 1][j])) { operations.push({ type: '+', texte: apres[j] }); j++; }
+    else { operations.push({ type: '-', texte: avant[i] }); i++; }
+  }
+  // Dans chaque bloc modifié, les lignes retirées passent avant les lignes ajoutées.
+  for (let k = 0; k < operations.length;) {
+    if (operations[k].type === '=') { k++; continue; }
+    let fin = k;
+    while (fin < operations.length && operations[fin].type !== '=') fin++;
+    const bloc = operations.slice(k, fin);
+    operations.splice(k, bloc.length, ...bloc.filter((o) => o.type === '-'), ...bloc.filter((o) => o.type === '+'));
+    k = fin;
+  }
+  return operations;
+}
+
 function avecCurseur(html) {
   return html.replace(/<\/span>$/, '<span class="curseur"></span></span>');
 }
@@ -163,7 +197,7 @@ const ui = {
     ORDRE.forEach((id) => etatCarte(id, 'attente', AGENTS[id].mission));
     $('#boucle').classList.remove('active');
     $('#compteur-boucle').textContent = '↩ boucle de correction';
-    journaliser(`<strong>Besoin reçu</strong> : ${echapper(besoin)}${ia.enRejeu() ? ' <em>(rejeu)</em>' : ''}`);
+    journaliser(`<strong>Besoin reçu</strong> : ${echapper(besoin)}${ETUDIANT ? ' <em>(démo enregistrée)</em>' : ia.enRejeu() ? ' <em>(rejeu)</em>' : ''}`);
   },
 
   async relais(numero, agents, mission, correction) {
@@ -340,10 +374,13 @@ const ui = {
     let fini = false;
     if (mode === 'correction') pied.innerHTML = '<div class="notes">Les lignes <strong>surlignées en vert</strong> sont nouvelles ou modifiées par rapport à la version précédente.</div>';
 
-    const dessiner = (enDirect) => {
-      const affiche = choix || courant || Object.keys(fichiers)[0];
+    const dessinerOnglets = (affiche, enDirect) => {
       onglets.innerHTML = Object.keys(fichiers).map((nom) =>
         `<button type="button" class="onglet${nom === affiche ? ' actif' : ''}" data-nom="${echapper(nom)}">${echapper(nom)}${enDirect && nom === courant ? '<span class="point"></span>' : ''}</button>`).join('');
+    };
+    const dessiner = (enDirect) => {
+      const affiche = choix || courant || Object.keys(fichiers)[0];
+      dessinerOnglets(affiche, enDirect);
       const contenu = fichiers[affiche] || '';
       const surlignees = new Map();
       if (ancien?.[affiche]) {
@@ -355,12 +392,82 @@ const ui = {
     };
     onglets.addEventListener('click', (e) => {
       const onglet = e.target.closest('.onglet');
-      if (!onglet) return;
+      if (!onglet || enModification) return;
       choix = onglet.dataset.nom;
       dessiner(!fini);
     });
 
+    // Correction en rejeu : on part du code de la version précédente, affiché tout de suite.
+    let enModification = false;
+    if (mode === 'correction' && ia.enRejeu() && ancien) {
+      fichiers = { ...ancien };
+      courant = fichiers['script.js'] !== undefined ? 'script.js' : Object.keys(fichiers)[0];
+      dessiner(false);
+      etatCarte('developpeur', 'travail', 'Je lis le rapport de tests et la revue…');
+    }
+
     return {
+      // Rejoue une correction comme dans un éditeur : les lignes à remplacer passent en rouge et
+      // disparaissent, puis les nouvelles lignes se tapent, en vert. Le reste du code ne bouge pas.
+      async modifier(nouveaux) {
+        enModification = true;
+        choix = null;
+        pied.innerHTML = `<div class="notes">Le développeur ne retape pas tout : il modifie seulement les lignes concernées
+          (<strong class="txt-supprime">en rouge</strong> : lignes retirées, <strong class="txt-ajoute">en vert</strong> : lignes ajoutées).</div>`;
+        for (const nom of Object.keys(nouveaux)) {
+          const avant = (fichiers[nom] ?? '').split('\n');
+          const operations = differences(avant, nouveaux[nom].split('\n'));
+          if (!operations.some((o) => o.type !== '=')) continue;
+          courant = nom;
+          etatCarte('developpeur', 'travail', `Je corrige ${nom}…`);
+          const lignes = avant.map((texte) => ({ texte, etat: '' }));
+          const ajouts = operations.filter((o) => o.type === '+').reduce((n, o) => n + o.texte.length, 0);
+          const pas = Math.max(2, Math.ceil(ajouts / 250)); // caractères tapés à chaque image : les longues corrections vont plus vite
+          const rendre = (cible) => {
+            fichiers[nom] = lignes.map((l) => l.texte).join('\n');
+            dessinerOnglets(nom, true);
+            const surlignees = new Map();
+            lignes.forEach((l, i) => { if (l.etat) surlignees.set(i + 1, l.etat); });
+            editeur.innerHTML = codeNumerote(fichiers[nom], langageDe(nom), surlignees);
+            $(`[data-n="${cible + 1}"]`, editeur)?.scrollIntoView({ block: 'center' });
+          };
+          rendre(0);
+          await pause(500);
+          let i = 0;
+          for (let k = 0; k < operations.length;) {
+            if (operations[k].type === '=') { i++; k++; continue; }
+            const retirees = [];
+            const ajoutees = [];
+            while (k < operations.length && operations[k].type !== '=') {
+              (operations[k].type === '-' ? retirees : ajoutees).push(operations[k].texte);
+              k++;
+            }
+            if (retirees.length) {
+              retirees.forEach((_, j) => { lignes[i + j].etat = 'supprimee'; });
+              rendre(i);
+              await pause(1100);
+              lignes.splice(i, retirees.length);
+            }
+            for (const texte of ajoutees) {
+              const ligne = { texte: '', etat: 'modifiee' };
+              lignes.splice(i, 0, ligne);
+              for (let c = pas; c < texte.length; c += pas) {
+                ligne.texte = texte.slice(0, c);
+                rendre(i);
+                await pause(28);
+              }
+              ligne.texte = texte;
+              rendre(i);
+              i++;
+            }
+            await pause(600);
+          }
+          fichiers[nom] = nouveaux[nom];
+          await pause(500);
+        }
+        enModification = false;
+      },
+
       maj: limiter((texte) => {
         if (fini) return;
         const lu = lireReponseDuDeveloppeur(texte, true);
@@ -688,7 +795,9 @@ const ui = {
         <h3>🤫 Les erreurs glissées par le développeur débutant</h3>
         ${bugs.length ? `<table class="bugs"><thead><tr><th>#</th><th>Erreur glissée</th><th>Trouvée par</th><th>Corrigée ?</th></tr></thead><tbody>${lignesBugs}</tbody></table>`
         : '<p>Le développeur n’a pas listé ses erreurs cette fois-ci.</p>'}
-        <div class="discussion"><strong>À discuter en classe</strong><ul>${questions.map((q, i) => `<li><button type="button" class="question-discussion" data-question="${i}">${echapper(q.q)} <span class="voir-reponse">💡 Réponse possible</span></button></li>`).join('')}</ul></div>
+        <div class="discussion"><strong>${ETUDIANT ? 'À vous de réfléchir' : 'À discuter en classe'}</strong><ul>${questions.map((q, i) => (ETUDIANT
+          ? `<li>${echapper(q.q)}</li>` // version étudiant : les questions, sans les réponses
+          : `<li><button type="button" class="question-discussion" data-question="${i}">${echapper(q.q)} <span class="voir-reponse">💡 Réponse possible</span></button></li>`)).join('')}</ul></div>
       </section>
     </div>`;
     corps.querySelectorAll('.question-discussion').forEach((bouton) => {
@@ -732,7 +841,7 @@ function decouperMd(texte) {
 }
 
 async function lireFichierDuProjet(chemin) {
-  const reponse = await fetch(`projet/${chemin}`, { cache: 'no-cache' });
+  const reponse = await fetch(`/projet/${chemin}`, { cache: 'no-cache' });
   return reponse.ok ? reponse.text() : `(fichier ${chemin} introuvable)`;
 }
 
@@ -823,7 +932,7 @@ async function ouvrirOrchestrateur() {
   $('#claude-md').innerHTML = markdown(await lireFichierDuProjet('CLAUDE.md'));
   if (etat.etape) $('#claude-md').querySelectorAll('ol > li')[etat.etape - 1]?.classList.add('etape-courante');
   $('#voir-code-orchestrateur').addEventListener('click', async () => {
-    const source = await (await fetch('js/orchestrateur.js')).text();
+    const source = await (await fetch('/js/orchestrateur.js')).text();
     const debut = source.slice(0, source.indexOf('// ——— Lecture des réponses'));
     $('#code-orchestrateur').innerHTML = `<pre class="code-source">${colorer(debut, 'js')}</pre>`;
   });
@@ -865,9 +974,9 @@ async function ouvrirFichier(chemin) {
 
 function verrouiller(occupe) {
   $('#lancer').disabled = occupe;
-  $('#besoin').readOnly = occupe;
-  $('#demos').disabled = occupe;
-  $('#lancer').textContent = occupe ? '⏳ L’équipe travaille…' : '▶ Lancer l’équipe';
+  $('#besoin').readOnly = occupe || ETUDIANT; // version étudiant : c'est la démo qui tape, jamais l'étudiant
+  if ($('#demos')) $('#demos').disabled = occupe;
+  $('#lancer').textContent = occupe ? '⏳ L’équipe travaille…' : ETUDIANT ? '↻ Relire la démo' : '▶ Lancer l’équipe';
 }
 
 function demanderCode() {
@@ -905,8 +1014,77 @@ async function lancer(besoin, projet) {
     ia.nouvelleSession();
     etat.enCours = false;
     verrouiller(false);
-    chargerListeDemos();
+    if (!ETUDIANT) chargerListeDemos();
   }
+}
+
+// ——— Version étudiant : la démo tape elle-même la demande, puis rejoue le scénario enregistré ———
+
+const CLE_LECTURE_VUE = 'fabrique-etudiant-lecture';
+
+function preparerVersionEtudiant() {
+  // Ce qui n'a pas de sens sans mot de passe : rejouer une autre démo, se déconnecter, les réponses du bilan.
+  ['#demos', 'label[for="demos"]', '.deconnexion', '#dialogue-code', '#dialogue-reponse'].forEach((s) => $(s)?.remove());
+  const besoin = $('#besoin');
+  besoin.value = '';
+  besoin.readOnly = true;
+  besoin.placeholder = 'La démo va taper la demande ici…';
+  besoin.title = 'Zone verrouillée : c’est la démo qui tape la demande.';
+  $('label[for="besoin"]').textContent = 'Que doit construire l’équipe ? (la démo tape la demande)';
+  const lancer = $('#lancer');
+  lancer.textContent = '▶ Lecture de la démo';
+  lancer.classList.add('lecture');
+  annoncer('Démo enregistrée : une équipe d’agents IA construit un minuteur Pomodoro',
+    'Cliquez sur « ▶ Lecture de la démo ». Vous pouvez la relire autant de fois que vous voulez, et cliquer sur un agent pour découvrir son rôle.');
+  const idees = $('#idees-accueil');
+  if (idees) {
+    idees.previousElementSibling.innerHTML = '🛡️ Avant tout, l’<strong>agent de sécurité</strong> vérifie la demande : seuls les <strong>petits projets d’une page</strong> sont acceptés (pas d’action sur le serveur, pas d’attaque, pas de framework lourd).';
+    idees.remove();
+  }
+  let dejaVue = false;
+  try { dejaVue = localStorage.getItem(CLE_LECTURE_VUE) === 'oui'; } catch {}
+  if (!dejaVue) {
+    $('.besoin-ligne').insertAdjacentHTML('beforeend',
+      '<div class="appel-lecture" id="appel-lecture" aria-hidden="true"><span class="fleche-appel">⬆</span>Cliquez ici pour lancer la démo</div>');
+  }
+}
+
+async function lireLaDemo() {
+  if (etat.enCours) return;
+  etat.enCours = true;
+  $('#appel-lecture')?.remove();
+  try { localStorage.setItem(CLE_LECTURE_VUE, 'oui'); } catch {}
+  const bouton = $('#lancer');
+  bouton.disabled = true;
+  let demo;
+  try {
+    demo = await ia.chargerScenario();
+    await taperLaDemande(demo.besoin);
+  } catch (erreur) {
+    annoncer('━━━ ✖ Lecture impossible ━━━', erreur.message, true);
+    etat.enCours = false;
+    verrouiller(false);
+    return;
+  }
+  // La démo « clique » elle-même sur le bouton.
+  bouton.classList.add('appui');
+  await new Promise((r) => setTimeout(r, 450));
+  bouton.classList.remove('appui');
+  ia.demarrerRejeu(demo);
+  lancer(demo.besoin, demo.id);
+}
+
+async function taperLaDemande(texte) {
+  const besoin = $('#besoin');
+  besoin.value = '';
+  besoin.classList.add('saisie-auto');
+  annoncer('La démo tape la demande du client…', 'Comme un vrai client, elle décrit en une phrase ce que l’équipe doit construire.');
+  for (let i = 1; i <= texte.length; i++) {
+    besoin.value = texte.slice(0, i);
+    await new Promise((r) => setTimeout(r, texte[i - 1] === ' ' ? 70 : 38));
+  }
+  besoin.classList.remove('saisie-auto');
+  await new Promise((r) => setTimeout(r, 600));
 }
 
 async function chargerListeDemos() {
@@ -918,8 +1096,8 @@ async function chargerListeDemos() {
 }
 
 async function initialiser() {
-  // Cookie d'accès expiré ou absent : retour à la page de connexion.
-  if (!(await ia.etatConnexion()).connecte) {
+  // Cookie d'accès expiré ou absent : retour à la page de connexion (la version étudiant est libre d'accès).
+  if (!ETUDIANT && !(await ia.etatConnexion()).connecte) {
     location.replace(`/connexion.html?retour=${encodeURIComponent(location.pathname)}`);
     return;
   }
@@ -927,9 +1105,11 @@ async function initialiser() {
   construireChaine();
   dessinerEtapes();
   dessinerArbre();
+  if (ETUDIANT) preparerVersionEtudiant();
 
   $('#form-besoin').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (ETUDIANT) { lireLaDemo(); return; }
     if (etat.enCours) return;
     const besoin = $('#besoin').value.trim();
     if (!besoin) return;
@@ -939,7 +1119,7 @@ async function initialiser() {
     lancer(besoin);
   });
 
-  $('#demos').addEventListener('change', async (e) => {
+  $('#demos')?.addEventListener('change', async (e) => {
     const id = e.target.value;
     e.target.value = '';
     if (!id || etat.enCours) return;
@@ -954,12 +1134,15 @@ async function initialiser() {
   });
 
   // Vitesse du rejeu : mémorisée dans ce navigateur, modifiable en cours de rejeu.
+  // Version étudiant : lent ×2 par défaut, et un réglage mémorisé à part.
   const choixRalenti = $('#ralenti');
-  try { choixRalenti.value = localStorage.getItem('fabrique-ralenti') || choixRalenti.value; } catch {}
+  const cleRalenti = ETUDIANT ? 'fabrique-ralenti-etudiant' : 'fabrique-ralenti';
+  if (ETUDIANT) choixRalenti.value = '2';
+  try { choixRalenti.value = localStorage.getItem(cleRalenti) || choixRalenti.value; } catch {}
   ia.reglerRalenti(Number(choixRalenti.value) || 3);
   choixRalenti.addEventListener('change', () => {
     ia.reglerRalenti(Number(choixRalenti.value) || 3);
-    try { localStorage.setItem('fabrique-ralenti', choixRalenti.value); } catch {}
+    try { localStorage.setItem(cleRalenti, choixRalenti.value); } catch {}
   });
 
   $('#continuer').addEventListener('click', () => { etat.attente?.(); etat.attente = null; });
@@ -970,7 +1153,7 @@ async function initialiser() {
   // Un clic sur une idée de projet remplit la demande.
   document.addEventListener('click', (e) => {
     const idee = e.target.closest('[data-idee]');
-    if (!idee || etat.enCours) return;
+    if (!idee || etat.enCours || ETUDIANT) return;
     $('#besoin').value = idee.dataset.idee;
     $('#besoin').focus();
   });
@@ -983,11 +1166,11 @@ async function initialiser() {
   $('#fermer-tiroir').addEventListener('click', fermerTiroir);
   $('#bouton-aide').addEventListener('click', () => $('#dialogue-aide').showModal());
   $('#dialogue-aide [data-fermer]').addEventListener('click', () => $('#dialogue-aide').close());
-  $('#dialogue-reponse [data-fermer]').addEventListener('click', () => $('#dialogue-reponse').close());
-  $('#dialogue-reponse').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  $('#dialogue-reponse [data-fermer]')?.addEventListener('click', () => $('#dialogue-reponse').close());
+  $('#dialogue-reponse')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#tiroir').hidden) fermerTiroir(); });
 
-  chargerListeDemos();
+  if (!ETUDIANT) chargerListeDemos();
 }
 
 initialiser();

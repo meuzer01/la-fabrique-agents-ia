@@ -407,3 +407,32 @@ table.bugs th { background: #f4efe3; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ——— Version étudiant (/etudiant/) ——— */
+.etudiant #demos, .etudiant label[for="demos"], .etudiant .deconnexion { display: none; }
+.etudiant .besoin textarea { background: #f8fafc; cursor: default; }
+.etudiant .besoin textarea:focus { outline: none; }
+.besoin textarea.saisie-auto { border-color: #f59e0b; box-shadow: 0 0 0 3px rgb(245 158 11 / .25); }
+.besoin-ligne { position: relative; }
+.bouton-principal.lecture {
+  background: #ea580c; font-size: 1.08rem; padding: .7em 1.3em;
+  box-shadow: 0 0 0 4px rgb(234 88 12 / .22); animation: pulse 1.6s ease-in-out infinite;
+}
+.bouton-principal.lecture:hover { background: #c2410c; }
+.bouton-principal.lecture:disabled { animation: none; }
+.bouton-principal.appui { transform: scale(.94); opacity: 1; background: #9a3412; transition: transform .1s; }
+.appel-lecture {
+  position: absolute; z-index: 30; right: 0; top: calc(100% + 12px);
+  background: #ea580c; color: #fff; font-weight: 700; padding: .55em .9em; border-radius: 10px;
+  box-shadow: var(--ombre); white-space: nowrap; pointer-events: none;
+  animation: appel 1s ease-in-out infinite;
+}
+.appel-lecture .fleche-appel { display: none; }
+.appel-lecture::before {
+  content: ""; position: absolute; top: -11px; right: 50%; margin-right: -11px;
+  border: 11px solid transparent; border-top: 0; border-bottom-color: #ea580c;
+}
+@keyframes appel { 0%, 100% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(-7px); opacity: .55; } }
+.editeur .ligne.supprimee { background: rgb(248 113 113 / .28); box-shadow: inset 3px 0 #f87171; text-decoration: line-through; text-decoration-color: #f87171; }
+.txt-supprime { color: #b91c1c; }
+.txt-ajoute { color: #15803d; }

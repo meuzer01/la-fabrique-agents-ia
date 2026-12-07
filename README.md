@@ -52,6 +52,9 @@ flowchart LR
 7. Le **DevOps** publie la page finale, puis un **bilan** montre qui a trouvé quelle erreur, avec des
    questions pour lancer la discussion en classe (chacune ouvre une réponse possible pour l'enseignant).
 
+Une **version étudiant**, sans mot de passe, rejoue toujours le même scénario (un minuteur Pomodoro) que les
+étudiants peuvent revoir autant qu'ils veulent : https://factory.fmeuzeret.mmi-troyes.fr/etudiant/
+
 ![Le bilan de la démo : erreurs glissées par le développeur, qui les a trouvées, et si elles ont été corrigées](docs/fabrique-bilan.png)
 
 ## Les deux versions du projet
@@ -111,8 +114,9 @@ Dans les deux cas, chaque agent est un fichier Markdown : un en-tête (`name`, `
 > - Les applications générées et déployées par la Fabrique (`versiontest/` et `sites/`) sont, elles
 >   aussi, **accessibles uniquement à ceux qui ont le mot de passe** de la Fabrique : Apache renvoie
 >   toute adresse vers la page de connexion tant que le navigateur n'a pas le cookie d'accès.
-> - Exception : dans la version Claude Code, le site publié par `devops-vps` est **public**, et rien ne
->   le protège.
+> - Exceptions : la **version étudiant** (`/etudiant/`) est libre d'accès, mais elle ne fait que relire un
+>   scénario enregistré (aucun appel à l'IA, aucune publication) ; et dans la version Claude Code, le site
+>   publié par `devops-vps` est **public**, et rien ne le protège.
 
 > [!NOTE]
 > **Un outil pédagogique, pas un générateur de sites.** Les pages produites sont des exercices : code
